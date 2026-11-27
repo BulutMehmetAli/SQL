@@ -1,3 +1,4 @@
+
 -- Joins
 
 
@@ -24,7 +25,7 @@ SELECT Si.StudentNumber, Si.StudentName, Si.StudentSurname , SUM(Ce.ExpenseAmoun
 				GROUP BY Si.StudentNumber, Si.StudentName , Si.StudentSurname
 					ORDER BY TotalExpense DESC;
 
-SELECT i.StudentName, i.StudentSurname, SUM(c.ExpenseAmount) AS ToplamHarcama
+SELECT i.StudentName , i.StudentSurname, SUM(c.ExpenseAmount) AS ToplamHarcama
 	FROM CanteenExpenses c
 		INNER JOIN StudentInformation i 
 			ON c.StudentNumber = i.StudentNumber
@@ -88,7 +89,23 @@ FROM StudentAddress
 GROUP BY StudentNumber
 HAVING COUNT(*) > 1;   -- boş dönerse tekrar yok
 
+USE StudentInformationDB
 
+-- Bu ikisi aynı sonucu verir:
+SELECT si.StudentName, sa.AdressDetail
+FROM StudentInformation si
+LEFT JOIN StudentAddress sa ON si.StudentNumber = sa.StudentNumber;
 
+SELECT si.StudentName, sa.AdressDetail
+FROM StudentInformation si
+LEFT OUTER JOIN StudentAddress sa ON si.StudentNumber = sa.StudentNumber;
 
+USE StudentInformationDB
 
+SELECT si.StudentNumber AS BilgiTablosu,
+       sa.StudentNumber AS AdresTablosu
+FROM StudentInformation si
+FULL OUTER JOIN StudentAddress sa
+    ON si.StudentNumber = sa.StudentNumber
+WHERE si.StudentNumber IS NULL      -- adresi var ama öğrenci kaydı yok
+   OR sa.StudentNumber IS NULL;     -- öğrenci kaydı var ama adresi yok

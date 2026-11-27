@@ -369,11 +369,158 @@ Slow Query Execution: Outer joins can be slower to execute than inner joins, esp
 Data Duplication: Outer joins can return duplicate data when the secondary table has multiple matching records.
 Data Quality: Outer joins may return inaccurate or incomplete data if the tables being joined have incomplete or inconsistent data.
 
+SQL Left Outer Join vs Left Join
 
+In SQL, LEFT JOIN and LEFT OUTER JOIN are among the most commonly used join operations to combine data from multiple tables. These terms are interchangeable, as both retrieve all rows from the left table and the matching rows from the right table, with unmatched rows in the right table appearing as NULL.
 
+What is a Left Join?
+A LEFT JOIN combines rows from two tables, showing all rows from the left table and matching rows from the right table. If no match is found in the right table, the result includes NULL values for the right table's columns.
 
+Syntax:
 
+SELECT * FROM Table1
 
+LEFT JOIN Table2 ON Table1.columnName = Table2.columnName;
+
+What is a Left Outer Join?
+A LEFT OUTER JOIN is conceptually identical to a LEFT JOIN. It combines rows from two tables in the same manner. Showing all rows from the left table and matching rows from the right table. If no match is found in the right table, NULL values are returned. The only difference is that LEFT OUTER JOIN explicitly includes the keyword "OUTER," but this does not affect functionality or performance.
+
+Syntax:
+
+SELECT * FROM Table1
+
+LEFT OUTER JOIN Table2 ON Table1.columnName = Table2.columnName;
+
+Neden iki yazım var? SQL standardında JOIN'ler iki gruba ayrılıyor:
+
+INNER JOIN: Sadece iki tabloda da eşleşen satırlar gelir.
+OUTER JOIN'ler: Eşleşmeyen satırlar da gelir. Bu grupta LEFT, RIGHT ve FULL var.
+
+OUTER kelimesi sadece bu grubu belirtiyor. LEFT zaten "outer" anlamına geldiği için kısaltılabiliyor. Aynı kural diğerleri için de geçerli:
+
+tek başına JOIN yazarsan bu INNER JOIN demek, LEFT değil.
+
+Pratikte: İş yerlerinde ve internetteki örneklerde çoğunlukla kısa yazım (LEFT JOIN) kullanılıyor. Hangisini seçtiğin önemli değil, sadece bir sorgu içinde ikisini karıştırma.
+
+FULL OUTER JOIN, iki tablonun da bütün satırlarını getirir. Eşleşen satırlar yan yana gelir. Eşleşmeyenler de sonuçta kalır, sadece karşı tablonun kolonları NULL görünür.
+
+Yani LEFT JOIN ile RIGHT JOIN'in birleşimi gibi düşünebilirsin:
+
+OUTER kelimesi burada da isteğe bağlı: FULL JOIN ile FULL OUTER JOIN aynı şey.
+
+Ne zaman kullanılır? En çok iki listeyi karşılaştırırken, yani "ne var, ne eksik" sorusunda. Örnekler:
+
+Muhasebe mutabakatı: Bankanın kayıtlarıyla şirketin kayıtlarını karşılaştırmak. Bankada olup şirkette olmayan işlemi de, şirkette olup bankada olmayanı da görmek istersin.
+Veri taşıma kontrolü: Eski sistemden yeni sisteme aktarılan müşterilerde eksik ya da fazla kayıt var mı?
+Dolandırıcılık ve risk: Ödeme kayıtlarıyla sipariş kayıtlarını eşleştirmek. Siparişi olmayan ödeme ya da ödemesi olmayan sipariş şüpheli olabilir. Hedeflediğin alanda bu sık çıkar.
+
+Sonuçta bir kolonu dolu, diğeri NULL olan satırlar göreceksin. Her NULL, o öğrencinin karşı tabloda bulunmadığını gösterir.
+
+Pratikte en çok LEFT JOIN kullanılıyor, FULL OUTER JOIN daha nadir. Ama karşılaştırma ve kontrol işlerinde tam ihtiyacın olan şey bu.
+
+SQL CROSS JOIN
+
+SQL CROSS JOIN combines every row from one table with every row from another table. It produces a Cartesian product, meaning each row of the first table is paired with every row of the second table.
+
+Does not require a join condition.
+If one table has m rows and the other has n rows, the result contains m × n rows.
+
+SQL Self Join
+
+SQL Self Join is used when a table needs to be joined with itself to compare rows within the same table. It helps in finding relationships between records in a single table by treating it as two separate instances using table aliases.
+
+SELECT columns
+FROM table AS alias1
+JOIN table AS alias2 
+ON alias1.column = alias2.related_column;
+
+Self join, bir tabloyu kendisiyle birleştirmek demek. Ayrı bir komutu yok, normal bir JOIN yazıyorsun. Tek farkı, aynı tabloyu iki farklı takma adla (alias) iki ayrı tabloymuş gibi kullanman.
+
+EmployeeID	Name	ManagerID	Department	Salary
+1		Ayşe	NULL		Yönetim		90000
+2		Mehmet	1		IT		60000
+3		Elif	1		IT		65000
+4		Can	2		IT		40000
+
+Yöneticiler de çalışan oldukları için aynı tabloda duruyorlar. "Herkesin yanında yöneticisinin adı görünsün" dersen tabloyu kendisiyle birleştirirsin:
+
+SELECT e.Name AS Calisan,
+       m.Name AS Yonetici
+FROM Employees e
+LEFT JOIN Employees m ON e.ManagerID = m.EmployeeID;
+
+Calisan	Yonetici
+Ayşe	NULL
+Mehmet	Ayşe
+Elif	Ayşe
+Can	Mehmet
+
+Burada LEFT JOIN kullandım, çünkü Ayşe'nin yöneticisi yok. INNER JOIN yazsaydın Ayşe sonuçta hiç görünmezdi.
+
+Applications of SQL Self Join
+SQL Self Join is widely used in different scenarios, such as:
+
+Hierarchical Data: Representing organizational structures like employee–manager, category–subcategory or parent–child relationships.
+
+Finding Relationships: Identifying relationships within the same table, for example linking friends in a social network or mapping task dependencies.
+
+Data Comparison: Comparing rows within same table, such as salaries of employees in same department.
+
+Detecting Duplicates: Finding duplicate records in a table by joining it with itself on duplicate criteria.
+
+Sequential Data Analysis: Comparing current rows with previous or next rows, useful for analyzing trends in sales or time-series data.
+
+1. Hiyerarşik veri (Hierarchical Data)
+Yukarıdaki örnek bu. Aynı mantık şu yapılarda da kullanılıyor: kategori ve alt kategori (Elektronik → Telefon), ebeveyn ve çocuk, şehir ve ilçe. Bir satır, aynı tablodaki başka bir satırı "üstüm" diye gösteriyor.
+
+2. İlişkileri bulmak (Finding Relationships)
+Aynı tablodaki satırlar arasındaki bağlantıları bulmak. Örneğin aynı şehirde oturan öğrencileri ikişer ikişer eşleştirmek:
+
+SELECT a.StudentNumber, b.StudentNumber, a.Sehir
+FROM OgrenciAdres a
+JOIN OgrenciAdres b
+  ON a.Sehir = b.Sehir
+ AND a.StudentNumber < b.StudentNumber;
+
+< koşulu iki işe yarıyor. Öğrenci kendisiyle eşleşmiyor, aynı çift de iki kez çıkmıyor (A-B ve B-A). Self join'de bu numara çok kullanılıyor.
+
+3. Veri karşılaştırma (Data Comparison)
+Aynı tablodaki satırları birbirleriyle kıyaslamak. Örneğin kendi yöneticisinden fazla kazanan çalışanlar:
+
+SELECT e.Name, e.Salary, m.Name AS Yonetici, m.Salary AS YoneticiMaasi
+FROM Employees e
+JOIN Employees m ON e.ManagerID = m.EmployeeID
+WHERE e.Salary > m.Salary;
+
+Bu soru LeetCode'da birebir var: "181. Employees Earning More Than Their Managers". SQL 50 listesinde karşına çıkacak.
+
+4. Tekrar eden kayıtları bulmak (Detecting Duplicates)
+Aynı kişinin farklı numarayla iki kez kaydedilip kaydedilmediğini kontrol etmek:
+
+SELECT a.StudentNumber, b.StudentNumber, a.IdentityNumber
+FROM StudentInformation a
+JOIN StudentInformation b
+  ON a.IdentityNumber = b.IdentityNumber
+ AND a.StudentNumber < b.StudentNumber;
+
+TC numarası aynı ama öğrenci numarası farklı olan satırlar mükerrer kayıttır. Senin sentetik verinde kimlik numaraları benzersiz, o yüzden bu sorgu boş döner, yani doğru çalışıyor demektir. Gerçek hayatta mükerrer kayıtları bulmak için GROUP BY ... HAVING COUNT(*) > 1 de sık kullanılıyor.
+
+5. Sıralı veri analizi (Sequential Data Analysis)
+Bir satırı bir önceki ya da bir sonraki satırla karşılaştırmak. Örneğin bugünün satışıyla dünün satışını yan yana koymak:
+
+SELECT bugun.Tarih, bugun.Satis, dun.Satis AS DunkuSatis
+FROM Sales bugun
+LEFT JOIN Sales dun ON dun.Tarih = DATEADD(DAY, -1, bugun.Tarih);
+
+Bu yöntem çalışıyor ama artık eski kalıyor. Bugün bu iş için LAG ve LEAD pencere fonksiyonları kullanılıyor; hem daha kısa hem daha hızlı:
+
+SELECT Tarih, Satis,
+       LAG(Satis) OVER (ORDER BY Tarih) AS DunkuSatis
+FROM Sales;
+
+Mülakatta self join ile çözersen yanlış sayılmaz, ama LAG ile çözersen daha iyi izlenim bırakırsın. Pencere fonksiyonlarına gelince bunu ayrıca çalışacağız.
+
+Özetle: Bir satırı aynı tablodaki başka bir satırla ilişkilendirmen ya da karşılaştırman gerekiyorsa self join kullanırsın. Sorgunun yarısı "çalışan", diğer yarısı "yönetici" ya da "bugün" ve "dün" gibi aynı tablonun iki rolünü anlatıyorsa, bu bir self join sorusudur.
 
 
 
