@@ -16,6 +16,180 @@ CREATE TABLE StudentInformation(
 ALTER TABLE => Tabloyu günceller
 DROP TABLE => Tabloyu siler
 
+Group By:
+
+The SQL GROUP BY clause is used to arrange identical data into groups based on one or more columns. It is commonly used with aggregate functions like COUNT(), SUM(), AVG(), MAX() and MIN() to perform calculations on each group of data.
+
+Apple - Banana - Apple - Grapes - Banana - Blackberry - Apple - Grapes - Banana
+
+Converted to : 
+Apple - Banana - Grapes - Blackberry
+
+
+SELECT StudentNumber ,  SUM(ExpenseAmount) as Total_Expense  
+FROM CanteenExpenses  WHERE StudentNumber = 2020001
+GROUP BY StudentNumber
+
+Groups all Student records based on their expense.
+Calculates and returns total expense for each student.
+
+syntax:
+
+SELECT column1, aggregate_function(column2)
+FROM table_name
+WHERE condition
+GROUP BY column1 ;
+
+HAVING, GROUP BY'dan sonra grupları süzer. WHERE ise gruplamadan önce satırları süzer. Fark bu kadar, ama önemli bir fark.
+
+Neden WHERE yetmiyor?
+
+"Kantinde toplam 300 TL'den fazla harcayan öğrenciler" sorusunu WHERE ile yazmayı dene:
+
+SELECT StudentNumber, SUM(ExpenseAmount) AS TotalExpense
+FROM CanteenExpenses
+WHERE SUM(ExpenseAmount) > 300      -- HATA
+GROUP BY StudentNumber;
+
+SQL Server şu hatayı verir: "An aggregate may not appear in the WHERE clause..." Çünkü WHERE çalıştığı anda henüz gruplar oluşmamış. Elinde tek tek harcama satırları var ve "öğrencinin toplamı" diye bir şey henüz yok.
+
+Doğrusu:
+
+SELECT StudentNumber, SUM(ExpenseAmount) AS TotalExpense
+FROM CanteenExpenses
+GROUP BY StudentNumber
+HAVING SUM(ExpenseAmount) > 300;
+
+Çalışma sırası her şeyi açıklıyor:
+
+FROM / JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY
+
+WHERE, gruplamadan önce çalışır. Bu yüzden SUM, COUNT, AVG gibi fonksiyonları kullanamaz.
+HAVING, gruplamadan sonra çalışır. Bu yüzden kullanabilir.
+HAVING, SELECT'ten önce çalışır. Bu yüzden SQL Server'da HAVING TotalExpense > 300 yazarsan "Invalid column name" hatası alırsın. Takma adı orada kullanamazsın, SUM(ExpenseAmount) ifadesini tekrar yazman gerekir. ORDER BY ise SELECT'ten sonra çalıştığı için takma adı tanır.
+
+İkisi birlikte:
+
+"50 TL'nin üzerinde en az 2 harcaması olan öğrenciler":
+
+SELECT StudentNumber, COUNT(*) AS BigExpenses
+FROM CanteenExpenses
+WHERE ExpenseAmount > 50          -- 1) 50 TL ve altındaki satırları at
+GROUP BY StudentNumber            -- 2) kalanları öğrenciye göre grupla
+HAVING COUNT(*) >= 2;             -- 3) 2'den az satırı kalan grupları at
+
+WHERE: "hangi satırlar hesaba girsin?"
+HAVING: "hangi gruplar sonuçta kalsın?"
+
+Pratik kural: Filtrede SUM, COUNT, AVG, MIN ya da MAX varsa HAVING kullan, yoksa WHERE. Örneğin HAVING StudentNumber > 2020100 de çalışır, ama doğru yeri WHERE. Hem daha okunur hem daha hızlı, çünkü gereksiz satırlar gruplamaya hiç girmez.
+
+COALESCE() Function
+
+When working with real-world data, missing values are almost inevitable. Whether you’re cleaning datasets or merging columns, SQL offers a simple yet powerful solution(basit ama güçlü çözüm): the COALESCE() function. This tutorial will show you how COALESCE() works, when to use it, and how to apply it through practical examples—all in just a few lines of SQL.
+
+What Is COALESCE() in SQL?
+The COALESCE() function in SQL returns the first non-null value from a list of expressions. If all values are null, it returns null. It’s commonly used to handle missing values or combine multiple columns into one fallback output.(yedek çıktı)
+
+COALESCE, verdiğin değerlere soldan sağa bakar ve NULL olmayan ilk değeri döndürür. Hepsi NULL ise NULL döner.
+
+SELECT COALESCE(NULL, NULL, 5, 7);   -- 5
+
+Gerçek işte çoğunlukla "NULL yerine şunu göster" demek için kullanılır.
+
+1. En yaygın kullanım: LEFT JOIN'den sonra 0 göstermek
+
+SELECT Si.StudentNumber, Si.StudentName,
+       COALESCE(SUM(Ce.ExpenseAmount), 0) AS TotalExpense
+FROM StudentInformation Si
+LEFT JOIN CanteenExpenses Ce ON Si.StudentNumber = Ce.StudentNumber
+GROUP BY Si.StudentNumber, Si.StudentName;
+
+Birden fazla değer vermek de mümkün. Örneğin COALESCE(CepTelefonu, EvTelefonu, IsTelefonu, 'Telefon yok') önce cep telefonuna bakar, o yoksa ev telefonuna, o da yoksa iş telefonuna geçer.
+
+Dikkat 1: COALESCE sonucu değiştirebilir
+
+2025-2026 Güz döneminde (TermID = 16) 537 kayıt var, bunların 17'sinin finali NULL:
+
+sql
+SELECT AVG(FinalGrade * 1.0)              AS Ortalama1,   -- yaklaşık 67,92
+       AVG(COALESCE(FinalGrade, 0) * 1.0) AS Ortalama2    -- yaklaşık 65,77
+FROM Enrollments
+WHERE TermID = 16;
+
+Birinci sorgu NULL'ları atlar ve 520 kaydın ortalamasını alır.
+İkinci sorgu sınava girmeyenleri 0 almış sayar ve 537 kaydın ortalamasını alır.
+
+İkisi de doğru olabilir; hangisini kullanacağın sorunun anlamına bağlı. Bu yüzden COALESCE'i "NULL'ları temizleyen bir süs" gibi görme. NULL'a bir değer atadığında ne demek istediğine karar vermiş oluyorsun. Mülakatta da bu kararı açıklaman beklenir.
+
+Dikkat 2: Tipler uyumlu olmalı
+
+SELECT COALESCE(T.DepartmentID, 'Yok') FROM Teachers T;   -- HATA
+
+DepartmentID bir INT. SQL Server 'Yok' yazısını sayıya çevirmeye çalışır ve "Conversion failed when converting the varchar value 'Yok' to data type int" hatası verir. Çözüm, önce kolonu metne çevirmek: COALESCE(CAST(T.DepartmentID AS VARCHAR(10)), 'Yok').
+
+When Should You Use COALESCE()?
+This function is useful when combining the values from several columns into one.
+
+For example, a table called users contains values of users' work_email and personal_email.
+
+Using the COALESCE() function, we can create a column called email, which shows the user's work_email if it is not null. Otherwise, it shows personal_email.
+The COALESCE() function takes in at least one value (value_1). It will return the first non-null value in the list, from left to right.
+
+For example, it will first check if value_1 is null. If not, then it returns value_1. Otherwise, it checks if value_2 is null. The process goes on until the list is complete. 
+
+Example 1: Replacing null with a constant
+Consider the table countries with a list of countries and their national days. Some national day values are null. COALESCE() fills missing values in national_day with the constant string 'Unknown'.
+
+SELECT
+   country_id,
+   name, 
+   national_day,
+   COALESCE(national_day, 'Unknown') AS national_day_coalesced
+FROM countries
+ORDER BY country_id
+
+Example 2: Choosing between two columns
+We have a table named products. It contains the product name and its description. Some descriptions are too long (more than 60 characters). In that case, we replace the description with the product name.
+
+The following query uses CASE to convert long descriptions to NULL, then uses COALESCE() to fallback to the product name.
+
+SELECT DISTINCT
+   product_name,
+   description,
+   COALESCE(
+      CASE WHEN 
+         LENGTH(description) >= 60 
+         THEN NULL 
+         ELSE description 
+         END, 
+      product_name) product_name_or_description
+FROM products
+
+Example 3: Fallback logic with multiple columns
+We can take example 2 one step further. Assume that there are currently two requirements:
+
+If the length of the description is less than 60, then display the description.
+Otherwise, check if the length of the product_name is less than 20. If it is, we display the product_name.
+Otherwise, display product.
+
+SELECT DISTINCT
+   product_name,
+   description,
+   COALESCE(
+      CASE 
+         WHEN LENGTH(description) > 50
+         THEN NULL
+         ELSE description
+      END,
+   CASE 
+      WHEN LENGTH(product_name) > 14
+      THEN NULL
+      ELSE product_name
+   END,
+'product') AS product_name_or_description
+FROM products
+ORDER BY product_name
+
 
 Joins:
 
@@ -78,465 +252,121 @@ Ensuring Completeness: Guarantees all records from the right table are included.
 Handling Missing Values: Identifies records without matches in the left table.
 Analyzing Relationships: Helps detect data gaps and dependencies across tables.
 
-4. FULL JOIN
+Full Join:
 
 The FULL JOIN (or FULL OUTER JOIN) in SQL returns all rows from both tables, combining matched rows and filling unmatched rows with NULL values. It is basically the combination of LEFT JOIN and RIGHT JOIN.
 
-SELECT A.column1, A.column2, B.column1, ...
-FROM tableA AS A
-FULL JOIN tableB AS B
-ON A.matching_column = B.matching_column;
-
-
-Her JOIN türünü, hangi soruyu cevapladığına göre düşünmek en kolayı. Örneklerde senin tablolarını kullanıyorum.
-
-**1. INNER JOIN: "Sadece iki tarafta da olanlar"**
-
-İki tabloda eşleşen satırları getirir, eşleşmeyenleri atar. **En çok kullanılan JOIN budur.**
-
-**Ne zaman:** İki tarafın da bilgisine ihtiyacın varsa ve eşleşmeyen kayıtlar seni ilgilendirmiyorsa.
-
-```sql
--- Harcama yapan öğrencilerin adları ve toplam harcamaları
-SELECT Si.StudentName, SUM(Ce.ExpenseAmount) AS Total
-FROM StudentInformation Si
-INNER JOIN CanteenExpenses Ce ON Si.StudentNumber = Ce.StudentNumber
-GROUP BY Si.StudentNumber, Si.StudentName;
-```
-
-Sonuç 50 öğrenci. Hiç harcama yapmamış 150 öğrenci gelmez.
-
-**2. LEFT JOIN: "Soldakilerin hepsi, sağdan eşleşen varsa"**
-
-Soldaki tablonun bütün satırlarını getirir. Sağda karşılığı yoksa o kolonlar `NULL` olur. **İkinci en çok kullanılan JOIN.**
-
-**Ne zaman:** Ana listen soldaysa ve hiçbir kaydı kaybetmek istemiyorsan.
-
-```sql
--- Bütün öğrenciler ve toplam harcamaları (harcaması olmayanlar 0)
-SELECT Si.StudentName, ISNULL(SUM(Ce.ExpenseAmount), 0) AS Total
-FROM StudentInformation Si
-LEFT JOIN CanteenExpenses Ce ON Si.StudentNumber = Ce.StudentNumber
-GROUP BY Si.StudentNumber, Si.StudentName;
-```
-
-Sonuç 200 öğrenci.
-
-**Çok kullanılan bir kalıp, "hiç ... yapmayanları bul":**
-
-```sql
--- Hiç kantin alışverişi yapmamış öğrenciler
-SELECT Si.StudentNumber, Si.StudentName
-FROM StudentInformation Si
-LEFT JOIN CanteenExpenses Ce ON Si.StudentNumber = Ce.StudentNumber
-WHERE Ce.StudentNumber IS NULL;
-```
-
-Hiç sipariş vermemiş müşteriler, hiç giriş yapmamış kullanıcılar gibi sorular hep bu kalıpla çözülür. Mülakatlarda da çok sorulur.
-
-**3. RIGHT JOIN: LEFT JOIN'in tersi**
-
-Sağdaki tablonun bütün satırlarını getirir. Pratikte nadiren kullanılır, çünkü tabloların yerini değiştirip LEFT JOIN yazmak daha okunaklı. Çoğu ekip sadece LEFT JOIN kullanır.
-
-**4. FULL OUTER JOIN: "İki tarafın hepsi"**
-
-İki tablodaki bütün satırları getirir, eşleşmeyenlerin eksik tarafını `NULL` bırakır.
-
-**Ne zaman:** İki listeyi karşılaştırıp her iki taraftaki eksikleri bulmak istediğinde. Örneğin muhasebe sistemiyle satış sistemindeki kayıtları karşılaştırmak ya da iki tablonun tutarlı olup olmadığını kontrol etmek.
-
-```sql
--- Öğrenci kaydı olup adresi olmayanlar + adresi olup öğrenci kaydı olmayanlar
-SELECT Si.StudentNumber, Sa.StudentNumber
-FROM StudentInformation Si
-FULL OUTER JOIN StudentAddress Sa ON Si.StudentNumber = Sa.StudentNumber
-WHERE Si.StudentNumber IS NULL OR Sa.StudentNumber IS NULL;
-```
-
-**5. CROSS JOIN: "Her şey her şeyle"**
-
-Eşleştirme koşulu yoktur. Soldaki her satırı sağdaki her satırla birleştirir; 200 × 200 = 40.000 satır çıkar.
-
-**Ne zaman:** Bütün kombinasyonları üretmek istediğinde. Örneğin her mağaza × her ay tablosu oluşturup satış olmayan ayları da 0 olarak göstermek için. Nadiren kullanılır ve yanlışlıkla kullanırsan tablo devasa olur.
-
-**6. SELF JOIN: Tabloyu kendisiyle birleştirmek**
-
-Ayrı bir komut değil; aynı tabloya iki farklı takma ad verip JOIN yapıyorsun.
-
-**Ne zaman:** Aynı tablodaki satırları karşılaştırmak istediğinde. Örneğin aynı gün kayıt olmuş öğrenci çiftlerini bulmak ya da çalışan tablosunda her çalışanın yöneticisini bulmak (yönetici de aynı tabloda bir çalışan).
-
-```sql
--- Aynı gün kayıt olmuş öğrenci çiftleri
-SELECT A.StudentName, B.StudentName, A.RecordDate
-FROM StudentInformation A
-INNER JOIN StudentInformation B
-    ON A.RecordDate = B.RecordDate
-   AND A.StudentNumber < B.StudentNumber;
-```
-
-`<` koşulu, aynı çiftin iki kez (A-B ve B-A) gelmesini ve öğrencinin kendisiyle eşleşmesini engelliyor.
-
-**Özet**
-
-| JOIN | Soru | Kullanım sıklığı |
-| INNER | Sadece eşleşenler | Çok sık |
-| LEFT | Ana listenin hepsi + varsa ek bilgi | Çok sık |
-| RIGHT | LEFT'in tersi | Nadir |
-| FULL OUTER | İki listeyi karşılaştırma | Ara sıra |
-| CROSS | Bütün kombinasyonlar | Nadir |
-| SELF | Tablo içi karşılaştırma | Ara sıra |
-
-Pratikte işlerin %90'ı INNER ve LEFT JOIN ile çözülüyor. Yine de mülakatta "INNER ile LEFT JOIN farkı nedir?" ve "hiç sipariş vermemiş müşterileri bul" soruları neredeyse kesin geliyor; bu ikisini çok iyi oturt.
-
-SQL Natural Join
-
-Natural Join is a type of join that automatically matches and combines rows from two tables based on columns with same name and compatible data types. Unlike other joins, you don’t need to manually specify condition; SQL detects common columns and returns a result without redundant duplicate columns.
-
-SELECT * 
-FROM table1
-NATURAL JOIN table2;
-
-Outer ve inner join arasındaki farklar:
-
-INNER JOIN: Sadece iki tabloda da karşılığı olan satırları getirir. Eşleşmeyenleri atar.
-OUTER JOIN: Eşleşenlerin yanında eşleşmeyenleri de getirir ve eksik tarafı NULL ile doldurur.
-
-Students              Expenses
-No | Name             No | Amount
-1  | Ali              1  | 20
-2  | Ayşe             1  | 30
-3  | Can              4  | 15    ← 4 numaralı öğrenci Students'ta yok
-
-INNER JOIN sadece eşleşenleri getirir:
-
-OUTER JOIN’in üç türü var; eşleşmeyenlerden hangilerinin kalacağına göre değişiyor:
-LEFT OUTER JOIN: Soldaki tablonun hepsi kalır.
-RIGHT OUTER JOIN: Sağdaki tablonun hepsi kalır.
-FULL OUTER JOIN: İki tablonun da hepsi kalır.
-LEFT JOIN ile LEFT OUTER JOIN aynı şey; “OUTER” kelimesi yazılmasa da olur. JOIN tek başına yazılırsa INNER JOIN anlamına gelir.
-Satır sayısı açısından INNER JOIN her zaman en az satırı, FULL OUTER JOIN en çok satırı döndürür.
-
-SQL provides the OUTER JOIN to return both matching and non-matching rows from two tables. It includes unmatched records by filling missing values with NULL. It is more inclusive than INNER JOIN.
-
-Inner Join vs Outer Join
-
-A Join in SQL is used to combine rows from two or more tables based on a related column between them. It allows you to fetch meaningful information by linking data stored across multiple tables in a relational database. The two types of joins are Inner Join and Outer Join.
-
-Inner Join/Simple Join
-An Inner Join returns only the matching rows between the two tables based on a specified condition. It combines data from two tables based on a common column between them, which is specified using the ON keyword in SQL. If a row in one table does not have a matching row in the other table, that row will not be included in the result set. In an Inner join, it allows retrieving data from two tables with the same ID.
-Inner Join is basically performed by just selecting the records having the common values or the matching values in both tables. In case of no common values, no data is shown in the output.
-
-Outer Join
-An Outer Join returns all the rows from one table and matching rows from the other table based on a specified condition. It combines data from two tables based on a common column between them, which is also specified using the ON keyword in SQL. In addition to the matching rows, it also includes rows from one table that do not have matching rows in the other table.
-
-1. Left Outer join 
-
-Left Outer Join returns all rows of a table on the left side of the jorows for which there is no matching row on the right side, the result contains NULL on the right side.
-Left Outer Join returns all the rows from the left table and matching rows from the right table. If a row in the left table does not have a matching row in the right table, the result set will include NULL values for the columns in the right table.
-
-2. Right Outer Join 
-
-Right Outer Join is similar to Left Outer Join (Right replaces Left everywhere). Right Outer Join returns all the rows from the right table and matching rows from the left table. If a row in the right table does not have a matching row in the left table, the result set will include NULL values for the columns in the left table.
-
-3. Full Outer Join 
-
-Full Outer Join contains the results of both the Left and Right outer joins. It will provide a mixture of two tables. Full Outer Join returns all the rows from both tables, including matching and non-matching rows. If a row in one table does not have a matching row in the other table, the result set will include NULL values for the columns in the table that do not have a match.
-
-FULL OUTER JOIN, iki tablodaki bütün satırları getirir. Eşleşenleri yan yana koyar. Eşleşmeyenleri de atmaz; eksik tarafı NULL ile doldurarak sonuca ekler.
-
-Kısaca: FULL OUTER JOIN = LEFT JOIN + RIGHT JOIN’in birleşimi.
-
-
-Grup					Satır			Görünüm
-İki tabloda da var			100			Her şey dolu
-Sadece StudentInformation’da var	100			AddressNo ve AdressDetail NULL
-Sadece StudentAddress’te var		100			InfoNo ve StudentName NULL
-
-Ne zaman kullanılır? İki listeyi karşılaştırıp her iki taraftaki eksikleri bulmak istediğinde. Örnekler:
-
-İki sistemdeki müşteri kayıtlarını karşılaştırmak (CRM’de olup faturalama sisteminde olmayanlar ve tersi)
-Bu ayın satışlarını geçen ayınkilerle ürün bazında karşılaştırmak (sadece bu ay satılanlar, sadece geçen ay satılanlar, ikisinde de satılanlar)
-Veri doğrulama: iki tablo birbiriyle tutarlı mı?
-
-FULL OUTER JOIN çaprazlama yapmaz. Çaprazlamayı CROSS JOIN yapar.
-
-Ama dikkat etmen gereken bir “çoğalma” durumu var. Bu sadece FULL JOIN’e özgü değil, bütün JOIN’lerde olur. Eşleştirdiğin kolonda bir değer iki tarafta da birden fazla kez geçiyorsa, o değer için satırlar çarpılır.
-
-Örnek: bir öğrencinin kantin tablosunda 3 işlemi, adres tablosunda da 2 adresi olsaydı:
-
-CanteenExpenses: 2020015 → 20, 30, 10     (3 satır)
-StudentAddress:  2020015 → Adres A, Adres B (2 satır)
-
-JOIN sonucunda bu öğrenci için 3 × 2 = 6 satır çıkar. Her harcama her adresle eşleşir. Bu bir tür kontrollü çaprazlama ve en tehlikeli yanı toplamları bozması: SUM(ExpenseAmount) 60 yerine 120 çıkar, çünkü her harcama iki kez sayılır.
-
-Bizim tablolarda bu sorun var mı?
-
-StudentInformation ve StudentAddress’te her öğrenci numarası bir kez geçiyor. Bu yüzden önceki sorgular güvenli; çoğalma yok.
-CanteenExpenses’ta bir öğrenci birden fazla kez geçiyor (bire-çok ilişki). Bu normal; sonuçta her harcama için bir satır olur, çoğalma değil.
-Önceki mesajdaki 4. örnekte (üç tablo birden) toplam doğru çıkıyor, çünkü adres tablosunda her öğrenci tek. Bir öğrencinin iki adresi olsaydı, harcaması iki kez sayılırdı.
-
-Pratik kural: JOIN’den sonra satır sayısı beklediğinden fazlaysa, eşleştirdiğin kolonda tekrar eden değerler vardır. Kontrol etmek için:
-
-SELECT StudentNumber, COUNT(*)
-FROM StudentAddress
-GROUP BY StudentNumber
-HAVING COUNT(*) > 1;   -- boş dönerse tekrar yok
-
-“JOIN’den sonra rakamlar şişti” hatası çok sık yaşanır sebebi nedir ?
-
-“Hayır, FULL OUTER JOIN çaprazlama yapmaz. Çaprazlama yani kartezyen çarpım CROSS JOIN’dir; eşleştirme koşulu olmadan her satırı diğer tablodaki her satırla birleştirir. FULL OUTER JOIN ise ON koşuluna göre eşleşen satırları yan yana getirir, iki taraftaki eşleşmeyen satırları da eksik kolonları NULL olacak şekilde sonuca ekler. Ancak şuna dikkat etmek gerekir: eşleştirme kolonunda bir değer iki tabloda da birden fazla kez geçiyorsa, o değer için satırlar çarpılır ve toplamlar şişer. Bu yüzden JOIN’den önce anahtar kolonun benzersiz olup olmadığını kontrol ederim, JOIN’den sonra da satır sayısının beklentiyle uyuştuğuna bakarım.”
-
-"Eşleştirme kolonu", `ON` kısmında kullandığın kolon. Bizim örneklerde bu `StudentNumber`. İfade şunu anlatıyor: aynı öğrenci numarası **her iki tabloda da** birden fazla satırda geçiyorsa sorun çıkar.
-
-Üç durumu karşılaştıralım:
-
-**1. Bire-bir: iki tabloda da bir kez geçiyor → sorun yok**
-
-```
-StudentInformation        StudentAddress
-2020015 | Ali             2020015 | Adres A
-```
-
-Sonuç: 1 × 1 = **1 satır**. Bizim StudentInformation ile StudentAddress tabloları böyle.
-
-**2. Bire-çok: bir tabloda bir kez, diğerinde çok kez → normal**
-
-```
-StudentInformation        CanteenExpenses
-2020015 | Ali             2020015 | 20
-                          2020015 | 30
-                          2020015 | 10
-```
-
-Sonuç: 1 × 3 = **3 satır**. Her harcama için bir satır geliyor ve bu zaten istenen şey. Ali'nin adı üç kez tekrar etse de toplam harcama doğru çıkıyor: 60.
-
-**3. Çoka-çok: iki tabloda da birden fazla kez geçiyor → çoğalma**
-
-Diyelim ki Ali'nin adres tablosunda iki kaydı var (ev ve yurt adresi) ve kantinde 3 işlemi var:
-
-```
-StudentAddress            CanteenExpenses
-2020015 | Ev              2020015 | 20
-2020015 | Yurt            2020015 | 30
-                          2020015 | 10
-```
-
-Bu iki tabloyu `StudentNumber` üzerinden JOIN'lediğinde SQL her adresi her harcamayla eşleştirir:
-
-| Adres | Harcama |
-|---|---|
-| Ev | 20 |
-| Ev | 30 |
-| Ev | 10 |
-| Yurt | 20 |
-| Yurt | 30 |
-| Yurt | 10 |
-
-Sonuç: 2 × 3 = **6 satır**. Burada sorun şu: `SUM(Harcama)` hesaplarsan **120** çıkar, ama Ali aslında **60** TL harcadı. Her harcama, adres sayısı kadar (2 kez) sayılmış oluyor.
-
-**Neden önemli?** Gerçek veritabanlarında bu çok sık oluyor. Bir müşterinin birden fazla adresi, telefonu ya da kampanya kaydı olabiliyor. Bunu fark etmeden JOIN yapıp toplam alırsan ciroyu, müşteri sayısını veya harcamayı olduğundan fazla raporlarsın, ve hata kimsenin gözüne çarpmadan bir yönetici raporuna kadar gidebilir.
-
-**Nasıl önlenir?**
-- JOIN'den önce eşleştirme kolonunda tekrar olup olmadığını kontrol et (`GROUP BY ... HAVING COUNT(*) > 1`).
-
-SELECT StudentNumber, COUNT(*)
-FROM StudentAddress
-GROUP BY StudentNumber
-HAVING COUNT(*) > 1;   -- boş dönerse tekrar yok
-
-- Toplamları **JOIN'den önce** ayrı ayrı hesapla, sonra birleştir:
-
-```sql
-SELECT Si.StudentName, T.TotalExpense
-FROM StudentInformation Si
-INNER JOIN (
-    SELECT StudentNumber, SUM(ExpenseAmount) AS TotalExpense
-    FROM CanteenExpenses
-    GROUP BY StudentNumber
-) T ON Si.StudentNumber = T.StudentNumber;
-```
-
-Burada harcamalar önce öğrenci başına tek satıra indiriliyor. Sonrasında hangi tabloyla JOIN yapılırsa yapılsın toplam çoğalmıyor.
-
-How To Use Outer Join
-Outer Join is performed by the selection of the records from all the tables given there. Left Outer Join works by selecting all records from the left table and matching records from the right table. Similarly, Right Outer Join works by selecting all records from the right table and matching records from the left table and the Full Outer Join returns all records if a match occurs in the left or the right table.
-
-Advantages
-Increased Data Retrieval: Outer joins can retrieve more data than inner joins since they include non-matching rows in the result set.
-Data Integrity: Outer joins can help maintain data integrity by ensuring that all records in the primary table are returned, even if there are no corresponding records in the secondary table.
-Data Analysis: Outer joins can be useful for data analysis, especially when exploring relationships between data sets and identifying trends and patterns.
-Disadvantages
-Slow Query Execution: Outer joins can be slower to execute than inner joins, especially when dealing with large data sets.
-Data Duplication: Outer joins can return duplicate data when the secondary table has multiple matching records.
-Data Quality: Outer joins may return inaccurate or incomplete data if the tables being joined have incomplete or inconsistent data.
-
-SQL Left Outer Join vs Left Join
-
-In SQL, LEFT JOIN and LEFT OUTER JOIN are among the most commonly used join operations to combine data from multiple tables. These terms are interchangeable, as both retrieve all rows from the left table and the matching rows from the right table, with unmatched rows in the right table appearing as NULL.
-
-What is a Left Join?
-A LEFT JOIN combines rows from two tables, showing all rows from the left table and matching rows from the right table. If no match is found in the right table, the result includes NULL values for the right table's columns.
-
-Syntax:
-
-SELECT * FROM Table1
-
-LEFT JOIN Table2 ON Table1.columnName = Table2.columnName;
-
-What is a Left Outer Join?
-A LEFT OUTER JOIN is conceptually identical to a LEFT JOIN. It combines rows from two tables in the same manner. Showing all rows from the left table and matching rows from the right table. If no match is found in the right table, NULL values are returned. The only difference is that LEFT OUTER JOIN explicitly includes the keyword "OUTER," but this does not affect functionality or performance.
-
-Syntax:
-
-SELECT * FROM Table1
-
-LEFT OUTER JOIN Table2 ON Table1.columnName = Table2.columnName;
-
-Neden iki yazım var? SQL standardında JOIN'ler iki gruba ayrılıyor:
-
-INNER JOIN: Sadece iki tabloda da eşleşen satırlar gelir.
-OUTER JOIN'ler: Eşleşmeyen satırlar da gelir. Bu grupta LEFT, RIGHT ve FULL var.
-
-OUTER kelimesi sadece bu grubu belirtiyor. LEFT zaten "outer" anlamına geldiği için kısaltılabiliyor. Aynı kural diğerleri için de geçerli:
-
-tek başına JOIN yazarsan bu INNER JOIN demek, LEFT değil.
-
-Pratikte: İş yerlerinde ve internetteki örneklerde çoğunlukla kısa yazım (LEFT JOIN) kullanılıyor. Hangisini seçtiğin önemli değil, sadece bir sorgu içinde ikisini karıştırma.
-
-FULL OUTER JOIN, iki tablonun da bütün satırlarını getirir. Eşleşen satırlar yan yana gelir. Eşleşmeyenler de sonuçta kalır, sadece karşı tablonun kolonları NULL görünür.
-
-Yani LEFT JOIN ile RIGHT JOIN'in birleşimi gibi düşünebilirsin:
-
-OUTER kelimesi burada da isteğe bağlı: FULL JOIN ile FULL OUTER JOIN aynı şey.
-
-Ne zaman kullanılır? En çok iki listeyi karşılaştırırken, yani "ne var, ne eksik" sorusunda. Örnekler:
-
-Muhasebe mutabakatı: Bankanın kayıtlarıyla şirketin kayıtlarını karşılaştırmak. Bankada olup şirkette olmayan işlemi de, şirkette olup bankada olmayanı da görmek istersin.
-Veri taşıma kontrolü: Eski sistemden yeni sisteme aktarılan müşterilerde eksik ya da fazla kayıt var mı?
-Dolandırıcılık ve risk: Ödeme kayıtlarıyla sipariş kayıtlarını eşleştirmek. Siparişi olmayan ödeme ya da ödemesi olmayan sipariş şüpheli olabilir. Hedeflediğin alanda bu sık çıkar.
-
-Sonuçta bir kolonu dolu, diğeri NULL olan satırlar göreceksin. Her NULL, o öğrencinin karşı tabloda bulunmadığını gösterir.
-
-Pratikte en çok LEFT JOIN kullanılıyor, FULL OUTER JOIN daha nadir. Ama karşılaştırma ve kontrol işlerinde tam ihtiyacın olan şey bu.
-
-SQL CROSS JOIN
-
-SQL CROSS JOIN combines every row from one table with every row from another table. It produces a Cartesian product, meaning each row of the first table is paired with every row of the second table.
-
-Does not require a join condition.
-If one table has m rows and the other has n rows, the result contains m × n rows.
-
-SQL Self Join
-
-SQL Self Join is used when a table needs to be joined with itself to compare rows within the same table. It helps in finding relationships between records in a single table by treating it as two separate instances using table aliases.
-
 SELECT columns
-FROM table AS alias1
-JOIN table AS alias2 
-ON alias1.column = alias2.related_column;
+FROM table1
+FULL JOIN table2
+ON table1.column = table2.column;
 
-Self join, bir tabloyu kendisiyle birleştirmek demek. Ayrı bir komutu yok, normal bir JOIN yazıyorsun. Tek farkı, aynı tabloyu iki farklı takma adla (alias) iki ayrı tabloymuş gibi kullanman.
+Parameters:
 
-EmployeeID	Name	ManagerID	Department	Salary
-1		Ayşe	NULL		Yönetim		90000
-2		Mehmet	1		IT		60000
-3		Elif	1		IT		65000
-4		Can	2		IT		40000
+SELECT columns: Specifies the columns to retrieve.
+FROM table1: The first table to be joined.
+FULL JOIN table2: Specifies the second table to join with the first table using a FULL JOIN.
+ON table1.column= table2.column: Defines the condition to match rows between the two tables.
 
-Yöneticiler de çalışan oldukları için aynı tabloda duruyorlar. "Herkesin yanında yöneticisinin adı görünsün" dersen tabloyu kendisiyle birleştirirsin:
+This query retrieves all records from both table1 and table2, returning NULL where there are no matches.
 
-SELECT e.Name AS Calisan,
-       m.Name AS Yonetici
-FROM Employees e
-LEFT JOIN Employees m ON e.ManagerID = m.EmployeeID;
+FULL OUTER JOIN, iki tablonun bütün satırlarını getirir. Eşleşen satırları yan yana koyar. Eşleşmeyen satırları da atmaz: karşı tarafta karşılığı olmayan kolonları NULL ile doldurup sonuca ekler.
 
-Calisan	Yonetici
-Ayşe	NULL
-Mehmet	Ayşe
-Elif	Ayşe
-Can	Mehmet
+SQL bunu kafanda üç adımda kurabileceğin şekilde yapar:
 
-Burada LEFT JOIN kullandım, çünkü Ayşe'nin yöneticisi yok. INNER JOIN yazsaydın Ayşe sonuçta hiç görünmezdi.
+İki tabloda da olan öğrencileri yan yana koyar. Buraya kadarı INNER JOIN ile aynı.
+Sadece StudentInformation'da olanları ekler. Adres kolonları NULL olur.
+Sadece StudentAddress'te olanları ekler. Öğrenci kolonları NULL olur.
 
-Applications of SQL Self Join
-SQL Self Join is widely used in different scenarios, such as:
+Sadece eşleşmeyenleri görmek istersen:
 
-Hierarchical Data: Representing organizational structures like employee–manager, category–subcategory or parent–child relationships.
+WHERE Si.StudentNumber IS NULL OR Sa.StudentNumber IS NULL;   -- 200 satır
 
-Finding Relationships: Identifying relationships within the same table, for example linking friends in a social network or mapping task dependencies.
+En çok kullanıldığı yer de burası: iki listeyi karşılaştırıp iki taraftaki eksikleri birden bulmak. Muhasebede buna mutabakat deniyor; örneğin bankanın kayıtlarıyla şirketin kayıtlarını karşılaştırmak.
 
-Data Comparison: Comparing rows within same table, such as salaries of employees in same department.
+Bir tuzak: Tek taraftaki bir kolona WHERE ile filtre koyarsan, o tarafı NULL olan satırlar elenir. Örneğin sorguna WHERE Sa.City = 34 eklersen sonuç 300'den 2 satıra düşer. Adresi olmayan öğrencilerin City'si NULL, NULL = 34 da doğru sayılmadığı için hepsi gider. Alıştırma setindeki 13. sorunun ON ile WHERE farkı burada da geçerli.
 
-Detecting Duplicates: Finding duplicate records in a table by joining it with itself on duplicate criteria.
+SQL'de ORDER BY yazmadığın sürece çıktı sırasının hiçbir garantisi yok. Sıra, SQL Server'ın o sorgu için seçtiği yönteme bağlı (hash join, merge join gibi). Ortak satırlar ile eşleşmeyenler karışık gelebilir ya da eşleşmeyenler sonda toplanabilir. Veri büyüyünce veya bir indeks eklenince bu sıra değişebilir. Kendin de dene: sorgundan ORDER BY'ı kaldırıp çalıştır ve sıraya bak. Gördüğün sıra bir kuraldan değil, o anki çalışma planından geliyor.
 
-Sequential Data Analysis: Comparing current rows with previous or next rows, useful for analyzing trends in sales or time-series data.
+FULL OUTER JOIN'i, iki listeyi karşılaştırıp iki yöndeki eksikleri aynı anda görmek istediğinde kullanırsın. LEFT JOIN sana "A'da olup B'de olmayanları" gösterir. FULL OUTER JOIN buna "B'de olup A'da olmayanları" da ekler.
 
-1. Hiyerarşik veri (Hierarchical Data)
-Yukarıdaki örnek bu. Aynı mantık şu yapılarda da kullanılıyor: kategori ve alt kategori (Elektronik → Telefon), ebeveyn ve çocuk, şehir ve ilçe. Bir satır, aynı tablodaki başka bir satırı "üstüm" diye gösteriyor.
+Nerelerde kullanılır?
 
-2. İlişkileri bulmak (Finding Relationships)
-Aynı tablodaki satırlar arasındaki bağlantıları bulmak. Örneğin aynı şehirde oturan öğrencileri ikişer ikişer eşleştirmek:
+Mutabakat: Bankanın ödeme kayıtları ile şirketin sipariş kayıtlarını karşılaştırmak. "Parası alınmış ama siparişi olmayan" ve "siparişi var ama parası gelmemiş" kayıtlar, dolandırıcılık ve risk ekiplerinin her gün baktığı türden şeyler.
+Veri taşıma ve ETL kontrolü: Eski sistemden yeni sisteme aktarılan müşterilerde eksik kayıt var mı, fazladan gelen kayıt var mı? İkisi de hata, ikisini de görmek istersin.
+İki dönemi karşılaştırmak: Geçen ay ve bu ay alışveriş yapan müşteriler. Sadece geçen ay alışveriş yapanlar kaybedilen müşteriler, sadece bu ay yapanlar yeni gelenler, ikisinde de yapanlar devam edenler. Alıştırma setindeki 58. soru tam olarak bu.
+Hedef ile gerçekleşeni yan yana koymak: Hedefi olup satışı olmayan ay da, satışı olup hedefi olmayan ay da raporda görünmeli.
+Güvenlik tarafında erişim kontrolü: Senin eski alanından bir örnek. İK'daki aktif çalışan listesi ile sistemdeki açık kullanıcı hesaplarını karşılaştırırsın. "İşten ayrılmış ama hesabı hâlâ açık" olanlar ve "çalışanı var ama hesabı yok" olanlar tek sorguda çıkar.
 
-SELECT a.StudentNumber, b.StudentNumber, a.Sehir
-FROM OgrenciAdres a
-JOIN OgrenciAdres b
-  ON a.Sehir = b.Sehir
- AND a.StudentNumber < b.StudentNumber;
+SELECT COALESCE(H.Ay, S.Ay)                     AS Ay,
+       COALESCE(H.Hedef, 0)                     AS Hedef,
+       COALESCE(S.Satis, 0)                     AS Gerceklesen,
+       COALESCE(S.Satis, 0) - COALESCE(H.Hedef, 0) AS Fark
+FROM Hedefler H
+FULL OUTER JOIN Satislar S ON H.Ay = S.Ay;
 
-< koşulu iki işe yarıyor. Öğrenci kendisiyle eşleşmiyor, aynı çift de iki kez çıkmıyor (A-B ve B-A). Self join'de bu numara çok kullanılıyor.
+Buradaki tablolar örnek, senin veritabanında yok. FULL OUTER JOIN ile COALESCE'in neden hep birlikte kullanıldığını burada görebilirsin:
 
-3. Veri karşılaştırma (Data Comparison)
-Aynı tablodaki satırları birbirleriyle kıyaslamak. Örneğin kendi yöneticisinden fazla kazanan çalışanlar:
+COALESCE(H.Ay, S.Ay): Ay bilgisi hangi taraftan geliyorsa onu alır.
+COALESCE(..., 0): Karşılığı olmayan taraftaki NULL'u 0 yapar, böylece fark hesaplanabilir.
 
-SELECT e.Name, e.Salary, m.Name AS Yonetici, m.Salary AS YoneticiMaasi
-FROM Employees e
-JOIN Employees m ON e.ManagerID = m.EmployeeID
-WHERE e.Salary > m.Salary;
+Avantajları
 
-Bu soru LeetCode'da birebir var: "181. Employees Earning More Than Their Managers". SQL 50 listesinde karşına çıkacak.
+Tek sorgu yeter: Aynı sonucu iki ayrı anti-join yazıp UNION ile birleştirerek de alabilirsin, ama FULL OUTER JOIN bunu tek adımda yapar.
+Hiçbir satır kaybolmaz: INNER JOIN, eşleşmeyen satırları sessizce atar ve kaybolan veriyi fark etmeyebilirsin. FULL OUTER JOIN eksikleri görünür hale getirir.
+Tek raporda sınıflandırma: CASE ile her satıra "ikisinde de", "sadece A", "sadece B" diye bir durum yazabilirsin.
 
-4. Tekrar eden kayıtları bulmak (Detecting Duplicates)
-Aynı kişinin farklı numarayla iki kez kaydedilip kaydedilmediğini kontrol etmek:
+Dikkat edilecekler
 
-SELECT a.StudentNumber, b.StudentNumber, a.IdentityNumber
-FROM StudentInformation a
-JOIN StudentInformation b
-  ON a.IdentityNumber = b.IdentityNumber
- AND a.StudentNumber < b.StudentNumber;
+NULL anahtarlar: Anahtar iki taraftan birinde NULL gelebileceği için SELECT, ORDER BY ve GROUP BY'da COALESCE gerekir.
+Tekrar eden anahtarlar: Bir taraftaki anahtar tekrar ediyorsa satırlar çarpılır. JOIN'den önce DISTINCT ya da GROUP BY ile tekilleştir.
+Tek taraflı WHERE filtresi: Bir önceki mesajdaki gibi, sadece bir tarafın kolonuna WHERE koyarsan karşı tarafın satırları elenir.
+Gereksiz kullanım: Sadece tek yöndeki eksik lazımsa LEFT JOIN + IS NULL yeterli, hem daha okunur hem genelde daha hızlı.
+Her veritabanında yok: MySQL'de FULL OUTER JOIN bulunmuyor; orada LEFT JOIN ile RIGHT JOIN'i UNION ile birleştirerek elde ediliyor. SQL Server, PostgreSQL ve Oracle'da var.
 
-TC numarası aynı ama öğrenci numarası farklı olan satırlar mükerrer kayıttır. Senin sentetik verinde kimlik numaraları benzersiz, o yüzden bu sorgu boş döner, yani doğru çalışıyor demektir. Gerçek hayatta mükerrer kayıtları bulmak için GROUP BY ... HAVING COUNT(*) > 1 de sık kullanılıyor.
+Pratikte LEFT JOIN kadar sık kullanılmaz. Ama mutabakat ve karşılaştırma işlerinde yerine başka bir şey koymak zahmetli olur. Hedeflediğin banka ve risk alanında bu işler sık çıkar.
 
-5. Sıralı veri analizi (Sequential Data Analysis)
-Bir satırı bir önceki ya da bir sonraki satırla karşılaştırmak. Örneğin bugünün satışıyla dünün satışını yan yana koymak:
+FULL OUTER JOIN kendi başına çaprazlama yapmaz; her satırı her satırla birleştiren CROSS JOIN'dir. FULL OUTER JOIN satırları ON koşuluna göre eşleştirir ve eşleşmeyen satırlar her zaman **bir kez** gelir.
 
-SELECT bugun.Tarih, bugun.Satis, dun.Satis AS DunkuSatis
-FROM Sales bugun
-LEFT JOIN Sales dun ON dun.Tarih = DATEADD(DAY, -1, bugun.Tarih);
+Ama eşleşen satırlarda tekrar ve çarpılma, INNER ve LEFT JOIN'deki kuralın aynısıyla olur: eşleştirdiğin kolonda bir değer tekrar ediyorsa o satırlar da tekrar eder. Senin verinde dört durumu karşılaştıralım:
 
-Bu yöntem çalışıyor ama artık eski kalıyor. Bugün bu iş için LAG ve LEAD pencere fonksiyonları kullanılıyor; hem daha kısa hem daha hızlı:
+| İlişki | Örnek | Sonuç |
+|---|---|---|
+| Bire-bir | StudentInformation – StudentAddress | 300 satır, tekrar yok |
+| Bire-çok | StudentInformation – CanteenExpenses | 300 satır, tekrar normal |
+| Çoka-çok | Enrollments – CanteenExpenses | 2.121 satır, toplamlar şişer |
+| Yanlış ON | `ON Si.StudentNumber = Si.StudentNumber` | 40.000 satır, tam çaprazlama |
 
-SELECT Tarih, Satis,
-       LAG(Satis) OVER (ORDER BY Tarih) AS DunkuSatis
-FROM Sales;
+**1. Bire-bir:** Her öğrenci numarası iki tabloda da en fazla bir kez geçiyor (kontrol ettim, iki tabloda da tekrar eden numara yok). Sonuç 100 + 100 + 100 = 300 satır, tekrar yok. Senin sorgun bu durumda.
 
-Mülakatta self join ile çözersen yanlış sayılmaz, ama LAG ile çözersen daha iyi izlenim bırakırsın. Pencere fonksiyonlarına gelince bunu ayrıca çalışacağız.
+**2. Bire-çok:** Bir öğrencinin 3 harcaması varsa o öğrenci 3 satırda görünür. Bu bir hata değil, her harcama için bir satır geliyor. Toplam 300 satır: 150 harcama satırı ve harcaması olmayan 150 öğrenci, her biri bir kez. Harcama toplamı da doğru çıkıyor: 9.880,00.
 
-Özetle: Bir satırı aynı tablodaki başka bir satırla ilişkilendirmen ya da karşılaştırman gerekiyorsa self join kullanırsın. Sorgunun yarısı "çalışan", diğer yarısı "yönetici" ya da "bugün" ve "dün" gibi aynı tablonun iki rolünü anlatıyorsa, bu bir self join sorusudur.
+**3. Çoka-çok:** Öğrenci numarası iki tabloda da tekrar ediyor, bu yüzden satırlar çarpılıyor.
 
+- Örneğin 2020016 numaralı öğrencinin 3 harcaması ve 6 ders kaydı var. Sonuçta 3 × 6 = 18 satır oluşuyor.
+- Bu öğrencinin gerçek harcaması 267,50 TL, ama sonuçta 1.605,00 TL görünüyor.
+- Bütün sorguda harcama toplamı 9.880,00 yerine 64.277,50 çıkıyor. Bu, 42. sorudaki hatalı sürümle aynı sonuç.
 
+**4. Yanlış ON koşulu:** ON'da iki tarafı da yanlışlıkla aynı tablodan yazarsan (`Si.StudentNumber = Si.StudentNumber`) koşul her satır çifti için doğru olur. Sonuç 200 × 200 = 40.000 satır, yani gerçek bir çaprazlama. Sorgu hata vermez, sadece sessizce yanlış sonuç üretir.
 
+**Nasıl yakalarsın?**
 
+- **Satır sayısını önceden tahmin et.** İki tarafta da anahtar tekseyse sonuç şu formülle hesaplanır: A'nın satır sayısı + B'nin satır sayısı − eşleşen sayısı. Senin sorgunda 200 + 200 − 100 = 300. Sonuç hiçbir zaman 400'ü geçemez; geçiyorsa bir yerde çarpılma var.
+- **JOIN'den önce anahtarın tekrar edip etmediğine bak:** `GROUP BY StudentNumber HAVING COUNT(*) > 1`.
+- **Çoka-çok bir ilişki varsa önce özetle, sonra JOIN'le.** İki tarafı da `GROUP BY` ya da `DISTINCT` ile tek satıra indir. Alıştırma setindeki 42. ve 58. sorular tam bunu çalıştırıyor.
 
+Soru : Aslında demek istediğim şuydu : A B C olarak bölelim.  Inner join => B / Left Join => A+B / Right Join B+C getiriyor. Full outer joinde ilk önce Adakilerin hepsi sonra b sonra da c mi geliyor ?
 
+Gruplamanda bir sorun yok, içerik açısından doğru:
 
+INNER JOIN = B
+LEFT JOIN = A + B
+RIGHT JOIN = B + C
+FULL OUTER JOIN = A + B + C
 
+Ama sorduğun sıra, yani önce A, sonra B, sonra C diye gelmesi, garanti değil. Satırlar genelde karışık gelir: bir A satırı, iki B satırı, sonra yine bir A satırı gibi. Bazen gruplardan biri sonda toplanmış görünebilir, ama bu bir kural değil. Sırayı SQL Server'ın o an seçtiği yöntem belirler. Aynı durum LEFT JOIN için de geçerli: önce A sonra B gelmez, onlar da karışık gelir.
 
-
-
-
-
-
-
-
+Karışıklık şuradan çıkıyor: ORDER BY'da iki ayrı sıralama ölçütü var ve aralarında virgül var. 1, 2, 3 değerlerini COALESCE değil, CASE üretiyor.
 
 
 
