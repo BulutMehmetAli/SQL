@@ -51,3 +51,48 @@ SELECT Count(DISTINCT TeacherID) FROM Teachers
 select * from Courses
 select * from Teachers
 
+--Enrollments tablosunda hiç kaydı olmayan öğrencilerin numarasını, adını ve soyadını listele
+
+SELECT * FROM StudentInformation as Se 
+	left join  Enrollments as En 
+		on Se.StudentNumber = En.StudentNumber 
+			where En.StudentNumber is null
+
+SELECT * FROM Enrollments 
+
+SELECT * FROM StudentInformation
+
+-- Departments ile GradeScale tablolarını CROSS JOIN ile birleştir, bölüm adını ve harf
+-- notunu getir. Çalıştırmadan önce kaç satır geleceğini tahmin et.
+
+SELECT De.DepartmentName , Gs.LetterGrade
+	FROM Departments De 
+		cross join GradeScale Gs
+
+SELECT * FROM Departments
+
+SELECT * FROM GradeScale
+
+--Her öğrencinin numarasını, adını, soyadını ve birincil bölümünün ( IsPrimary = 1 )
+--adını listele. Sonra IsPrimary filtresini kaldırıp satır sayısına tekrar bak
+
+select Si.StudentNumber , Si.StudentName , Si.StudentSurname , D.DepartmentName
+	from StudentInformation as Si 
+		inner join StudentMajors as Sm
+			on Si.StudentNumber = Sm.StudentNumber
+				inner join Departments D on Sm.DepartmentID = D.DepartmentID
+					where Sm.IsPrimary = 1;
+
+select * from StudentInformation
+select * from StudentMajors
+select * from Departments
+
+
+
+
+
+
+
+
+
+
