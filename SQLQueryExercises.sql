@@ -87,7 +87,17 @@ select * from StudentInformation
 select * from StudentMajors
 select * from Departments
 
+--Her hocanın adını, soyadını ve bağlı olduğu yöneticinin adını, soyadını listele. Yöneticisi
+--olmayanlar da listede olsun.
 
+select Te.TeacherName , Te.TeacherSurname , M.TeacherName AS ManagerName, M.TeacherSurname AS ManagerSurname
+	from Teachers as Te 
+		left join Teachers as M
+			on Te.ManagerID = M.TeacherID
+--ON satırı: Te.ManagerID = M.TeacherID
+--Bunu bir cümle gibi oku: "Çalışanın yönetici numarası, yönetici kopyasındaki hoca numarasına eşit olsun."
+
+select * from Teachers
 
 
 
