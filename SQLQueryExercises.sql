@@ -25,3 +25,29 @@ SELECT Ci.Region, COUNT(*) AS AddressCount, COUNT(DISTINCT Ci.CityName)  AS City
 				    ON Ci.CityCode = Sa.City
 						GROUP BY Ci.Region
 							ORDER BY AddressCount DESC;
+
+--Bölümü atanmış hocaların unvanını, adını, soyadını ve bölüm adını listele. Sonra SELECT
+--listesine takma ad olmadan DepartmentID ekle ve aldığın hatayı oku.
+
+SELECT Te.Title , Te.TeacherName , Te.TeacherSurname , De.DepartmentName
+	FROM Teachers AS Te 
+		INNER JOIN Departments AS De
+			ON Te.DepartmentID = De.DepartmentID
+
+--Bütün dersleri, dersi veren hocanın adı ve soyadıyla listele. Hocası atanmamış derslerde listede olsun.
+
+
+SELECT Co.CourseCode , Co.CourseName , Te.TeacherName , Te.TeacherSurname  
+	FROM Courses AS Co 
+		LEFT JOIN Teachers AS Te 
+			ON Te.TeacherID = Co.TeacherID
+
+
+SELECT * FROM Departments
+
+SELECT  Count(DISTINCT TeacherID) FROM Courses
+SELECT Count(DISTINCT TeacherID) FROM Teachers
+
+select * from Courses
+select * from Teachers
+
