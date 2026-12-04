@@ -99,7 +99,26 @@ select Te.TeacherName , Te.TeacherSurname , M.TeacherName AS ManagerName, M.Teac
 
 select * from Teachers
 
+--Birincil bölümüne göre her bölümde kaç öğrenci olduğunu bölüm adıyla listele, en kalabalıktan başlayarak.
 
+select Sm.IsPrimary , D.DepartmentName,  COUNT(Sm.DepartmentID) as Amount
+	from StudentMajors as  Sm
+		inner join Departments as D
+			on Sm.DepartmentID = D.DepartmentID
+				 group by Sm.IsPrimary , D.DepartmentName 
+					order by Amount desc
+
+SELECT D.DepartmentName, COUNT(*) AS StudentCount
+FROM StudentMajors Sm
+INNER JOIN Departments D ON Sm.DepartmentID = D.DepartmentID
+WHERE Sm.IsPrimary = 1
+GROUP BY D.DepartmentName
+ORDER BY StudentCount DESC;
+
+select Isprimary , DepartmentID , count(DepartmentID) from StudentMajors group by IsPrimary , DepartmentID order by IsPrimary desc
+select Isprimary , count(distinct DepartmentID) from StudentMajors group by IsPrimary order by IsPrimary desc
+
+select * from Departments
 
 
 
