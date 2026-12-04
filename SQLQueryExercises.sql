@@ -105,20 +105,30 @@ select Sm.IsPrimary , D.DepartmentName,  COUNT(Sm.DepartmentID) as Amount
 	from StudentMajors as  Sm
 		inner join Departments as D
 			on Sm.DepartmentID = D.DepartmentID
+				Where Sm.Isprimary = 1
 				 group by Sm.IsPrimary , D.DepartmentName 
-					order by Amount desc
-
-SELECT D.DepartmentName, COUNT(*) AS StudentCount
-FROM StudentMajors Sm
-INNER JOIN Departments D ON Sm.DepartmentID = D.DepartmentID
-WHERE Sm.IsPrimary = 1
-GROUP BY D.DepartmentName
-ORDER BY StudentCount DESC;
+						order by Amount desc
 
 select Isprimary , DepartmentID , count(DepartmentID) from StudentMajors group by IsPrimary , DepartmentID order by IsPrimary desc
 select Isprimary , count(distinct DepartmentID) from StudentMajors group by IsPrimary order by IsPrimary desc
 
 select * from Departments
+
+--2026-2027 Güz dönemindeki ders kayıtlarını öğrenci numarası, ders kodu ve ders
+--adıyla listele. Dönemi TermID ile değil, Terms tablosundaki TermName ile filtrele.
+
+select Si.StudentNumber , Co.CourseCode , Co.CourseName from StudentInformation as Si
+inner join Enrollments as En on Si.StudentNumber = En.StudentNumber
+inner join Terms as T On En.TermID = T.TermID
+inner join Courses as Co on En.CourseID = Co.CourseID
+	where T.TermName like '2026-2027 Güz'
+
+select * from StudentInformation
+select * from Enrollments
+select * from StudentMajors 
+select * from Departments
+select * from Courses
+select * from Terms 
 
 
 
