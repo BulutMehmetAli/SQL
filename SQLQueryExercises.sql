@@ -124,14 +124,16 @@ inner join Courses as Co on En.CourseID = Co.CourseID
 	where T.TermName like '2026-2027 Güz'
 
 select * from StudentInformation
+
 select * from Enrollments
 select * from StudentMajors 
 select * from Departments
 select * from Courses
 select * from Terms 
 
+--Her bölümün ders sayısını listele; hiç dersi olmayan bölüm 0 ile görünsün. Sonra
+--COUNT(C.CourseID) yerine COUNT(*) yaz ve o bölüm için ne çıktığına bak.
 
-
-
+select * from Courses
 
 
